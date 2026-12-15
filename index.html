@@ -2,310 +2,656 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Neon Space Adventure</title>
+<title>Wild Animals Safari</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;overflow:hidden;
- background:#05051c;color:white;
- font-family:Arial;
- touch-action:none;
+body {
+  margin: 0;
+  font-family: Arial;
 }
-canvas{display:block}
-#hud{
- position:absolute;top:15px;width:100%;
- display:flex;justify-content:space-around;
- pointer-events:none;
-}
-.box{
- background:#17153ac9;
- border:1px solid #8a65ff;
- padding:10px 17px;border-radius:15px;
- box-shadow:0 0 15px #754cff;
- text-align:center;
-}
-.box span{color:#51eaff;font-size:22px;font-weight:bold}
-#screen{
- position:absolute;inset:0;
- display:flex;align-items:center;
- justify-content:center;flex-direction:column;
- text-align:center;padding:20px;
- background:linear-gradient(140deg,#090526eF,#291052ee);
-}
-h1{
- font-size:clamp(38px,8vw,70px);
- color:#65faff;
- text-shadow:0 0 20px #00bfff,0 0 45px #9a43ff;
-}
-button{
- border:0;padding:16px 40px;
- border-radius:40px;
- background:linear-gradient(90deg,#00d9ff,#a33cff);
- color:white;font-size:20px;
- font-weight:bold;cursor:pointer;
- box-shadow:0 0 25px #5e69ff;
-}
-#screen p{line-height:1.8;color:#ddd}
-#controls{
- position:absolute;bottom:20px;width:100%;
- display:flex;justify-content:space-between;
- padding:0 25px;
-}
-.control{
- width:65px;height:65px;border-radius:50%;
- background:#5044aa99;border:2px solid #9c8bff;
- color:white;font-size:27px;
+
+#status {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  background: #fff;
+  padding: 10px;
+  border-radius: 8px;
+  color: #31552B;
+  font-weight: bold;
 }
 </style>
-</head>
-<body>
-
-<canvas id="game"></canvas>
-
-<div id="hud">
- <div class="box">⭐ SCORE<br><span id="score">0</span></div>
- <div class="box">❤️ LIVES<br><span id="lives">3</span></div>
- <div class="box">🚀 LEVEL<br><span id="level">1</span></div>
-</div>
-
-<div id="screen">
- <h1>🚀 SPACE HERO</h1>
- <h2>GALAXY SURVIVOR</h2>
- <p>
-  Destroy enemy spaceships!<br>
-  Dodge asteroids and survive the galaxy.<br>
-  Arrow Keys / WASD to move<br>
-  SPACE to shoot
- </p>
- <button onclick="startGame()">START GAME</button>
-</div>
-
-<div id="controls">
- <div>
-  <button class="control" id="left">◀</button>
-  <button class="control" id="right">▶</button>
- </div>
- <div>
-  <button class="control" id="shoot">🔥</button>
- </div>
-</div>
 
 <script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
 
-let W,H,player,bullets,enemies,stars;
-let score=0,lives=3,level=1;
-let running=false,keys={};
-let spawn=0,shootTimer=0,frame=0;
+// ===================================
+// ANIMAL MODEL COMPONENT
+// ===================================
 
-function resize(){
- W=canvas.width=innerWidth;
- H=canvas.height=innerHeight;
-}
-resize();
-addEventListener("resize",resize);
+AFRAME.registerComponent('safari-animal', {
 
-function makeStars(){
- stars=Array.from({length:130},()=>({
-  x:Math.random()*W,
-  y:Math.random()*H,
-  s:Math.random()*2+0.5,
-  v:Math.random()*2+0.5
- }));
-}
-makeStars();
+  schema: {
+    type: { type: 'string' }
+  },
 
-function startGame(){
- score=0;lives=3;level=1;
- bullets=[];enemies=[];
- player={x:W/2,y:H-110};
- spawn=0;shootTimer=0;
- running=true;
- document.getElementById("screen").style.display="none";
- updateHUD();
-}
+  init: function () {
 
-function updateHUD(){
- document.getElementById("score").textContent=score;
- document.getElementById("lives").textContent=lives;
- document.getElementById("level").textContent=level;
-}
+    const type = this.data.type;
+    const root = this.el;
 
-function spaceship(x,y){
- ctx.save();
- ctx.translate(x,y);
- ctx.shadowBlur=25;
- ctx.shadowColor="#00eaff";
+    function part(shape, pos, scale, color, rotation) {
 
- ctx.fillStyle="#39eaff";
- ctx.beginPath();
- ctx.moveTo(0,-28);
- ctx.lineTo(22,20);
- ctx.lineTo(0,10);
- ctx.lineTo(-22,20);
- ctx.closePath();
- ctx.fill();
+      const el = document.createElement(shape);
 
- ctx.fillStyle="#fff";
- ctx.beginPath();
- ctx.arc(0,-5,6,0,Math.PI*2);
- ctx.fill();
+      el.setAttribute('position', pos);
+      el.setAttribute('scale', scale);
 
- ctx.fillStyle="#ff48d8";
- ctx.fillRect(-6,18,12,14+Math.random()*10);
- ctx.restore();
-}
+      el.setAttribute('material', {
+        color: color,
+        roughness: 0.85
+      });
 
-function drawEnemy(e){
- ctx.save();
- ctx.translate(e.x,e.y);
- ctx.shadowBlur=20;
- ctx.shadowColor="#ff3d87";
- ctx.fillStyle="#ff438f";
- ctx.beginPath();
- ctx.moveTo(-22,-12);
- ctx.lineTo(0,12);
- ctx.lineTo(22,-12);
- ctx.lineTo(0,-5);
- ctx.closePath();
- ctx.fill();
- ctx.fillStyle="white";
- ctx.fillRect(-10,-6,5,4);
- ctx.fillRect(5,-6,5,4);
- ctx.restore();
-}
+      if (rotation) {
+        el.setAttribute('rotation', rotation);
+      }
 
-function endGame(){
- running=false;
- document.getElementById("screen").style.display="flex";
- document.getElementById("screen").innerHTML=`
- <h1>GAME OVER</h1>
- <h2>🏆 SCORE: ${score}</h2>
- <p>You are a Galaxy Hero!</p>
- <button onclick="startGame()">PLAY AGAIN 🚀</button>`;
-}
+      root.appendChild(el);
+    }
 
-function loop(){
- requestAnimationFrame(loop);
- ctx.clearRect(0,0,W,H);
+    let color = '#D69A45';
 
- // Galaxy background
- let bg=ctx.createLinearGradient(0,0,0,H);
- bg.addColorStop(0,"#08051f");
- bg.addColorStop(1,"#190b38");
- ctx.fillStyle=bg;
- ctx.fillRect(0,0,W,H);
+    if (type === 'tiger') color = '#F28C28';
+    if (type === 'elephant') color = '#858585';
+    if (type === 'giraffe') color = '#DDAA35';
+    if (type === 'zebra') color = '#EEEEEE';
+    if (type === 'rhino') color = '#777777';
+    if (type === 'deer') color = '#A66B35';
 
- // Moving stars
- stars.forEach(s=>{
-  s.y+=s.v;
-  if(s.y>H){s.y=0;s.x=Math.random()*W}
-  ctx.fillStyle="#b6caff";
-  ctx.globalAlpha=Math.random()*0.5+0.5;
-  ctx.fillRect(s.x,s.y,s.s,s.s);
- });
- ctx.globalAlpha=1;
+    // BODY
 
- if(!running)return;
+    part('a-sphere', '0 1 0',
+      '0.9 0.55 0.48', color);
 
- frame++;
+    // HEAD
 
- // Player movement
- let speed=6;
- if(keys.ArrowLeft||keys.a)player.x-=speed;
- if(keys.ArrowRight||keys.d)player.x+=speed;
- if(keys.ArrowUp||keys.w)player.y-=speed;
- if(keys.ArrowDown||keys.s)player.y+=speed;
+    if (type === 'lion') {
+      part('a-sphere', '0.78 1.45 0',
+        '0.55 0.55 0.48', '#87451D');
+    }
 
- player.x=Math.max(25,Math.min(W-25,player.x));
- player.y=Math.max(50,Math.min(H-40,player.y));
+    part('a-sphere', '0.85 1.48 0',
+      '0.35 0.35 0.32', color);
 
- // Shooting
- if(keys[" "]||keys.shoot){
-  if(shootTimer<=0){
-   bullets.push({x:player.x,y:player.y-25});
-   shootTimer=12;
+    // LEGS
+
+    for (let x of [-0.55, 0.55]) {
+      for (let z of [-0.28, 0.28]) {
+
+        part('a-cylinder',
+          `${x} 0.48 ${z}`,
+          '0.13 0.95 0.13', color);
+
+      }
+    }
+
+    // EYES
+
+    part('a-sphere', '1.05 1.55 -0.24',
+      '0.06 0.07 0.05', '#111111');
+
+    part('a-sphere', '1.05 1.55 0.24',
+      '0.06 0.07 0.05', '#111111');
+
+    // TAIL
+
+    part('a-cylinder', '-0.95 1.1 0',
+      '0.06 0.6 0.06', color, '0 0 60');
+
+    // LION
+
+    if (type === 'lion') {
+
+      part('a-sphere', '0.95 1.43 0',
+        '0.32 0.30 0.30', '#E5B56D');
+
+      part('a-sphere', '1.17 1.42 0',
+        '0.10 0.09 0.12', '#222222');
+    }
+
+    // TIGER STRIPES
+
+    if (type === 'tiger') {
+
+      for (let i = 0; i < 5; i++) {
+
+        part('a-box',
+          `${-0.55 + i * 0.25} 1.2 0.44`,
+          '0.07 0.55 0.04', '#222222');
+
+      }
+    }
+
+    // ELEPHANT
+
+    if (type === 'elephant') {
+
+      part('a-sphere', '0.6 1.5 -0.4',
+        '0.45 0.5 0.12', '#777777');
+
+      part('a-sphere', '0.6 1.5 0.4',
+        '0.45 0.5 0.12', '#777777');
+
+      part('a-cylinder', '1.12 1.0 0',
+        '0.16 0.9 0.16', '#858585');
+
+      part('a-cone', '1.1 1.2 -0.2',
+        '0.1 0.3 0.1', '#FFFFDD');
+
+      part('a-cone', '1.1 1.2 0.2',
+        '0.1 0.3 0.1', '#FFFFDD');
+    }
+
+    // GIRAFFE
+
+    if (type === 'giraffe') {
+
+      part('a-cylinder', '0.55 2.05 0',
+        '0.20 1.75 0.20', '#DDAA35');
+
+      part('a-sphere', '0.55 2.95 0',
+        '0.3 0.3 0.28', '#DDAA35');
+
+      part('a-cylinder', '0.4 3.3 0',
+        '0.05 0.3 0.05', '#75441C');
+
+      part('a-cylinder', '0.7 3.3 0',
+        '0.05 0.3 0.05', '#75441C');
+
+      for (let i = 0; i < 5; i++) {
+
+        part('a-sphere',
+          `${-0.5 + i * 0.27} 1.2 0.43`,
+          '0.12 0.13 0.04', '#75441C');
+      }
+    }
+
+    // ZEBRA
+
+    if (type === 'zebra') {
+
+      for (let i = 0; i < 6; i++) {
+
+        part('a-box',
+          `${-0.6 + i * 0.25} 1.1 0.44`,
+          '0.06 0.65 0.04', '#222222');
+      }
+    }
+
+    // RHINO
+
+    if (type === 'rhino') {
+
+      part('a-cone', '1.1 1.65 0',
+        '0.16 0.55 0.16', '#EEEEEE');
+
+      part('a-cone', '0.95 1.55 0.2',
+        '0.1 0.3 0.1', '#DDDDDD');
+    }
+
+    // DEER
+
+    if (type === 'deer') {
+
+      part('a-cylinder', '0.65 2.0 -0.15',
+        '0.05 0.65 0.05', '#75441C');
+
+      part('a-cylinder', '0.65 2.0 0.15',
+        '0.05 0.65 0.05', '#75441C');
+
+      part('a-cylinder', '0.55 2.25 -0.25',
+        '0.04 0.3 0.04', '#75441C');
+
+      part('a-cylinder', '0.55 2.25 0.25',
+        '0.04 0.3 0.04', '#75441C');
+    }
   }
- }
- shootTimer--;
-
- bullets.forEach((b,i)=>{
-  b.y-=10;
-  ctx.shadowBlur=15;
-  ctx.shadowColor="#00ffff";
-  ctx.fillStyle="#57ffff";
-  ctx.fillRect(b.x-3,b.y,6,17);
- });
- bullets=bullets.filter(b=>b.y>-20);
-
- // Enemy generation
- spawn++;
- if(spawn>Math.max(22,65-level*5)){
-  enemies.push({
-   x:30+Math.random()*(W-60),
-   y:-30,
-   speed:2+Math.random()*2+level*.25
-  });
-  spawn=0;
- }
-
- // Enemies
- enemies.forEach((e,i)=>{
-  e.y+=e.speed;
-  drawEnemy(e);
-
-  if(Math.hypot(e.x-player.x,e.y-player.y)<35){
-   enemies.splice(i,1);
-   lives--;
-   updateHUD();
-   if(lives<=0)endGame();
-  }
- });
-
- // Bullet collision
- bullets.forEach((b,bi)=>{
-  enemies.forEach((e,ei)=>{
-   if(Math.hypot(b.x-e.x,b.y-e.y)<27){
-    bullets.splice(bi,1);
-    enemies.splice(ei,1);
-    score+=10;
-    level=Math.floor(score/100)+1;
-    updateHUD();
-   }
-  });
- });
-
- enemies=enemies.filter(e=>e.y<H+40);
-
- // Draw player
- spaceship(player.x,player.y);
-}
-loop();
-
-// Keyboard controls
-addEventListener("keydown",e=>{
- keys[e.key]=true;
- if(e.key===" ")e.preventDefault();
 });
-addEventListener("keyup",e=>keys[e.key]=false);
 
-// Mobile controls
-function hold(id,key){
- let el=document.getElementById(id);
- el.addEventListener("pointerdown",e=>{
-  e.preventDefault();keys[key]=true;
- });
- ["pointerup","pointerleave","pointercancel"].forEach(ev=>{
-  el.addEventListener(ev,()=>keys[key]=false);
- });
-}
-hold("left","ArrowLeft");
-hold("right","ArrowRight");
-hold("shoot","shoot");
+
+// ===================================
+// AUDIO + ANIMAL CLICK COMPONENT
+// ===================================
+
+AFRAME.registerComponent('animal-click', {
+
+  schema: {
+    name: { type: 'string' },
+    message: { type: 'string' }
+  },
+
+  init: function () {
+
+    this.el.addEventListener('click', () => {
+
+      const name = this.data.name;
+
+      // Show information
+
+      document.querySelector('#infoText')
+        .setAttribute('value', this.data.message);
+
+      // Hide all models
+
+      document.querySelectorAll('.animal-model')
+        .forEach(model => {
+          model.setAttribute('visible', false);
+        });
+
+      // Show selected model
+
+      const model = document.querySelector('#' + name + '3D');
+
+      if (model) {
+        model.setAttribute('visible', true);
+      }
+
+      // Stop previous audio
+
+      document.querySelectorAll('.animal-audio').forEach(audio => {
+
+        if (audio.components.sound &&
+            audio.components.sound.isPlaying) {
+
+          audio.components.sound.stopSound();
+        }
+
+      });
+
+      // Play selected audio
+
+      const sound = document.querySelector('#' + name + 'Sound');
+
+      if (sound && sound.components.sound) {
+
+        try {
+
+          sound.components.sound.playSound();
+
+          document.querySelector('#status').innerText =
+            name.toUpperCase() + ' SOUND PLAYING';
+
+        } catch (error) {
+
+          console.error('Audio error:', error);
+
+          document.querySelector('#status').innerText =
+            'Audio error: ' + name;
+
+        }
+
+      } else {
+
+        document.querySelector('#status').innerText =
+          'Sound not loaded: ' + name;
+
+        console.error('Sound component not ready:', name);
+
+      }
+
+    });
+
+  }
+
+});
+
+
+// ===================================
+// VR THUMBSTICK
+// ===================================
+
+AFRAME.registerComponent('thumbstick-turn', {
+
+  schema: {
+    speed: { type: 'number', default: 2 }
+  },
+
+  init: function () {
+
+    this.el.addEventListener('thumbstickmoved', (evt) => {
+
+      const x = evt.detail.x;
+
+      if (Math.abs(x) > 0.2) {
+
+        const rig = document.querySelector('#rig');
+
+        const rotation = rig.getAttribute('rotation');
+
+        rotation.y -= x * this.data.speed;
+
+        rig.setAttribute('rotation', rotation);
+
+      }
+
+    });
+
+  }
+
+});
 
 </script>
+</head>
+
+<body>
+
+<div id="status">WELCOME TO WILD ANIMALS SAFARI</div>
+
+<a-scene background="color: #C7E7B0"
+         cursor="rayOrigin: mouse">
+
+  <a-sky color="#C7E7B0"></a-sky>
+
+  <!-- ASSETS -->
+
+  <a-assets>
+
+    <img id="lion" src="images/lion.jpg">
+    <img id="tiger" src="images/tiger.jpg">
+    <img id="elephant" src="images/elephant.jpg">
+    <img id="giraffe" src="images/giraffe.jpg">
+    <img id="zebra" src="images/zebra.jpg">
+    <img id="rhino" src="images/rhino.jpg">
+    <img id="deer" src="images/deer.jpg">
+
+    <audio id="lionAudio" src="audio/lion.mp3" preload="auto"></audio>
+    <audio id="tigerAudio" src="audio/tiger.mp3" preload="auto"></audio>
+    <audio id="elephantAudio" src="audio/elephant.mp3" preload="auto"></audio>
+    <audio id="giraffeAudio" src="audio/giraffe.mp3" preload="auto"></audio>
+    <audio id="zebraAudio" src="audio/zebra.mp3" preload="auto"></audio>
+    <audio id="rhinoAudio" src="audio/rhino.mp3" preload="auto"></audio>
+    <audio id="deerAudio" src="audio/deer.mp3" preload="auto"></audio>
+
+  </a-assets>
+
+  <!-- PLAYER -->
+
+  <a-entity id="rig" position="0 0 3" wasd-controls>
+
+    <a-entity camera
+              look-controls
+              position="0 1.6 0">
+
+      <a-entity cursor="rayOrigin: mouse"
+                raycaster="objects: .clickable">
+      </a-entity>
+
+    </a-entity>
+
+    <a-entity laser-controls="hand: left"
+              raycaster="objects: .clickable"
+              thumbstick-turn>
+    </a-entity>
+
+    <a-entity laser-controls="hand: right"
+              raycaster="objects: .clickable"
+              thumbstick-turn>
+    </a-entity>
+
+  </a-entity>
+
+  <!-- LIGHTS -->
+
+  <a-entity light="type: ambient; intensity: 0.7"></a-entity>
+
+  <a-entity light="type: directional; intensity: 0.9"
+            position="0 5 5">
+  </a-entity>
+
+  <!-- GROUND -->
+
+  <a-plane position="0 -1 0"
+           rotation="-90 0 0"
+           width="14"
+           height="14"
+           color="#8FAD62">
+  </a-plane>
+
+  <!-- WALLS -->
+
+  <a-plane position="0 2 -7"
+           width="14" height="6"
+           color="#D6E8B2">
+  </a-plane>
+
+  <a-plane position="-7 2 0"
+           rotation="0 90 0"
+           width="14" height="6"
+           color="#B5D59B">
+  </a-plane>
+
+  <a-plane position="7 2 0"
+           rotation="0 -90 0"
+           width="14" height="6"
+           color="#B5D59B">
+  </a-plane>
+
+  <a-plane position="0 2 7"
+           rotation="0 180 0"
+           width="14" height="6"
+           color="#D6E8B2">
+  </a-plane>
+
+  <a-plane position="0 5 0"
+           rotation="90 0 0"
+           width="14" height="14"
+           color="#E8F3D6">
+  </a-plane>
+
+  <!-- TREES -->
+
+  <a-entity position="-5 0 -5">
+    <a-cylinder position="0 1 0"
+                radius="0.2" height="2"
+                color="#754421"></a-cylinder>
+    <a-sphere position="0 2.3 0"
+              radius="1.1"
+              color="#286B30"></a-sphere>
+  </a-entity>
+
+  <a-entity position="5 0 -5">
+    <a-cylinder position="0 1 0"
+                radius="0.2" height="2"
+                color="#754421"></a-cylinder>
+    <a-sphere position="0 2.3 0"
+              radius="1.1"
+              color="#286B30"></a-sphere>
+  </a-entity>
+
+  <a-entity position="-5 0 4">
+    <a-cylinder position="0 1 0"
+                radius="0.2" height="2"
+                color="#754421"></a-cylinder>
+    <a-sphere position="0 2.3 0"
+              radius="1.1"
+              color="#286B30"></a-sphere>
+  </a-entity>
+
+  <a-entity position="5 0 4">
+    <a-cylinder position="0 1 0"
+                radius="0.2" height="2"
+                color="#754421"></a-cylinder>
+    <a-sphere position="0 2.3 0"
+              radius="1.1"
+              color="#286B30"></a-sphere>
+  </a-entity>
+
+  <!-- INFO TEXT -->
+
+  <a-text id="infoText"
+          value="WELCOME TO WILD ANIMALS SAFARI"
+          position="0 4 -6.9"
+          align="center"
+          width="15"
+          color="#31552B">
+  </a-text>
+
+  <!-- 3D MODELS -->
+
+  <a-entity id="lion3D"
+            class="animal-model"
+            safari-animal="type: lion"
+            position="0 0 2"
+            visible="false"
+            animation="property: position; dir: alternate; dur: 2500; loop: true; to: 0 0.25 2">
+  </a-entity>
+
+  <a-entity id="tiger3D"
+            class="animal-model"
+            safari-animal="type: tiger"
+            position="0 0 2"
+            visible="false"
+            animation="property: position; dir: alternate; dur: 1800; loop: true; to: 0 0.2 2">
+  </a-entity>
+
+  <a-entity id="elephant3D"
+            class="animal-model"
+            safari-animal="type: elephant"
+            position="0 0 2"
+            visible="false"
+            animation="property: position; dir: alternate; dur: 3000; loop: true; to: 0 0.15 2">
+  </a-entity>
+
+  <a-entity id="giraffe3D"
+            class="animal-model"
+            safari-animal="type: giraffe"
+            position="0 0 2"
+            scale="0.8 0.8 0.8"
+            visible="false"
+            animation="property: position; dir: alternate; dur: 3000; loop: true; to: 0 0.2 2">
+  </a-entity>
+
+  <a-entity id="zebra3D"
+            class="animal-model"
+            safari-animal="type: zebra"
+            position="0 0 2"
+            visible="false"
+            animation="property: position; dir: alternate; dur: 2000; loop: true; to: 0 0.2 2">
+  </a-entity>
+
+  <a-entity id="rhino3D"
+            class="animal-model"
+            safari-animal="type: rhino"
+            position="0 0 2"
+            visible="false"
+            animation="property: rotation; dur: 20000; loop: true; to: 0 360 0">
+  </a-entity>
+
+  <a-entity id="deer3D"
+            class="animal-model"
+            safari-animal="type: deer"
+            position="0 0 2"
+            visible="false"
+            animation="property: position; dir: alternate; dur: 2200; loop: true; to: 0 0.25 2">
+  </a-entity>
+
+  <!-- AUDIO COMPONENTS -->
+
+  <a-entity id="lionSound"
+            class="animal-audio"
+            sound="src: #lionAudio; volume: 1; poolSize: 1">
+  </a-entity>
+
+  <a-entity id="tigerSound"
+            class="animal-audio"
+            sound="src: #tigerAudio; volume: 1; poolSize: 1">
+  </a-entity>
+
+  <a-entity id="elephantSound"
+            class="animal-audio"
+            sound="src: #elephantAudio; volume: 1; poolSize: 1">
+  </a-entity>
+
+  <a-entity id="giraffeSound"
+            class="animal-audio"
+            sound="src: #giraffeAudio; volume: 1; poolSize: 1">
+  </a-entity>
+
+  <a-entity id="zebraSound"
+            class="animal-audio"
+            sound="src: #zebraAudio; volume: 1; poolSize: 1">
+  </a-entity>
+
+  <a-entity id="rhinoSound"
+            class="animal-audio"
+            sound="src: #rhinoAudio; volume: 1; poolSize: 1">
+  </a-entity>
+
+  <a-entity id="deerSound"
+            class="animal-audio"
+            sound="src: #deerAudio; volume: 1; poolSize: 1">
+  </a-entity>
+
+  <!-- CLICKABLE IMAGES -->
+
+  <a-plane class="clickable"
+           src="#lion"
+           position="-3 1.6 -6.95"
+           width="1.8" height="1.8"
+           animal-click="name: lion; message: Lion - King of the Jungle">
+  </a-plane>
+
+  <a-plane class="clickable"
+           src="#tiger"
+           position="0 1.6 -6.95"
+           width="1.8" height="1.8"
+           animal-click="name: tiger; message: Tiger - Powerful Wild Cat">
+  </a-plane>
+
+  <a-plane class="clickable"
+           src="#elephant"
+           position="3 1.6 -6.95"
+           width="1.8" height="1.8"
+           animal-click="name: elephant; message: Elephant - Largest Land Animal">
+  </a-plane>
+
+  <a-plane class="clickable"
+           src="#giraffe"
+           position="-6.8 1.8 -1.5"
+           rotation="0 90 0"
+           width="1.8" height="1.8"
+           animal-click="name: giraffe; message: Giraffe - Tallest Land Animal">
+  </a-plane>
+
+  <a-plane class="clickable"
+           src="#zebra"
+           position="-6.8 1.8 1.5"
+           rotation="0 90 0"
+           width="1.8" height="1.8"
+           animal-click="name: zebra; message: Zebra - Black and White Stripes">
+  </a-plane>
+
+  <a-plane class="clickable"
+           src="#rhino"
+           position="6.8 1.8 -1.5"
+           rotation="0 -90 0"
+           width="1.8" height="1.8"
+           animal-click="name: rhino; message: Rhino - Strong Animal with a Horn">
+  </a-plane>
+
+  <a-plane class="clickable"
+           src="#deer"
+           position="6.8 1.8 1.5"
+           rotation="0 -90 0"
+           width="1.8" height="1.8"
+           animal-click="name: deer; message: Deer - Fast Forest Animal">
+  </a-plane>
+
+</a-scene>
+
 </body>
 </html>
