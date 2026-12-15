@@ -1,0 +1,311 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Space Adventure</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;overflow:hidden;
+ background:#05051c;color:white;
+ font-family:Arial;
+ touch-action:none;
+}
+canvas{display:block}
+#hud{
+ position:absolute;top:15px;width:100%;
+ display:flex;justify-content:space-around;
+ pointer-events:none;
+}
+.box{
+ background:#17153ac9;
+ border:1px solid #8a65ff;
+ padding:10px 17px;border-radius:15px;
+ box-shadow:0 0 15px #754cff;
+ text-align:center;
+}
+.box span{color:#51eaff;font-size:22px;font-weight:bold}
+#screen{
+ position:absolute;inset:0;
+ display:flex;align-items:center;
+ justify-content:center;flex-direction:column;
+ text-align:center;padding:20px;
+ background:linear-gradient(140deg,#090526eF,#291052ee);
+}
+h1{
+ font-size:clamp(38px,8vw,70px);
+ color:#65faff;
+ text-shadow:0 0 20px #00bfff,0 0 45px #9a43ff;
+}
+button{
+ border:0;padding:16px 40px;
+ border-radius:40px;
+ background:linear-gradient(90deg,#00d9ff,#a33cff);
+ color:white;font-size:20px;
+ font-weight:bold;cursor:pointer;
+ box-shadow:0 0 25px #5e69ff;
+}
+#screen p{line-height:1.8;color:#ddd}
+#controls{
+ position:absolute;bottom:20px;width:100%;
+ display:flex;justify-content:space-between;
+ padding:0 25px;
+}
+.control{
+ width:65px;height:65px;border-radius:50%;
+ background:#5044aa99;border:2px solid #9c8bff;
+ color:white;font-size:27px;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+ <div class="box">⭐ SCORE<br><span id="score">0</span></div>
+ <div class="box">❤️ LIVES<br><span id="lives">3</span></div>
+ <div class="box">🚀 LEVEL<br><span id="level">1</span></div>
+</div>
+
+<div id="screen">
+ <h1>🚀 SPACE HERO</h1>
+ <h2>GALAXY SURVIVOR</h2>
+ <p>
+  Destroy enemy spaceships!<br>
+  Dodge asteroids and survive the galaxy.<br>
+  Arrow Keys / WASD to move<br>
+  SPACE to shoot
+ </p>
+ <button onclick="startGame()">START GAME</button>
+</div>
+
+<div id="controls">
+ <div>
+  <button class="control" id="left">◀</button>
+  <button class="control" id="right">▶</button>
+ </div>
+ <div>
+  <button class="control" id="shoot">🔥</button>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let W,H,player,bullets,enemies,stars;
+let score=0,lives=3,level=1;
+let running=false,keys={};
+let spawn=0,shootTimer=0,frame=0;
+
+function resize(){
+ W=canvas.width=innerWidth;
+ H=canvas.height=innerHeight;
+}
+resize();
+addEventListener("resize",resize);
+
+function makeStars(){
+ stars=Array.from({length:130},()=>({
+  x:Math.random()*W,
+  y:Math.random()*H,
+  s:Math.random()*2+0.5,
+  v:Math.random()*2+0.5
+ }));
+}
+makeStars();
+
+function startGame(){
+ score=0;lives=3;level=1;
+ bullets=[];enemies=[];
+ player={x:W/2,y:H-110};
+ spawn=0;shootTimer=0;
+ running=true;
+ document.getElementById("screen").style.display="none";
+ updateHUD();
+}
+
+function updateHUD(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("lives").textContent=lives;
+ document.getElementById("level").textContent=level;
+}
+
+function spaceship(x,y){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.shadowBlur=25;
+ ctx.shadowColor="#00eaff";
+
+ ctx.fillStyle="#39eaff";
+ ctx.beginPath();
+ ctx.moveTo(0,-28);
+ ctx.lineTo(22,20);
+ ctx.lineTo(0,10);
+ ctx.lineTo(-22,20);
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.fillStyle="#fff";
+ ctx.beginPath();
+ ctx.arc(0,-5,6,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.fillStyle="#ff48d8";
+ ctx.fillRect(-6,18,12,14+Math.random()*10);
+ ctx.restore();
+}
+
+function drawEnemy(e){
+ ctx.save();
+ ctx.translate(e.x,e.y);
+ ctx.shadowBlur=20;
+ ctx.shadowColor="#ff3d87";
+ ctx.fillStyle="#ff438f";
+ ctx.beginPath();
+ ctx.moveTo(-22,-12);
+ ctx.lineTo(0,12);
+ ctx.lineTo(22,-12);
+ ctx.lineTo(0,-5);
+ ctx.closePath();
+ ctx.fill();
+ ctx.fillStyle="white";
+ ctx.fillRect(-10,-6,5,4);
+ ctx.fillRect(5,-6,5,4);
+ ctx.restore();
+}
+
+function endGame(){
+ running=false;
+ document.getElementById("screen").style.display="flex";
+ document.getElementById("screen").innerHTML=`
+ <h1>GAME OVER</h1>
+ <h2>🏆 SCORE: ${score}</h2>
+ <p>You are a Galaxy Hero!</p>
+ <button onclick="startGame()">PLAY AGAIN 🚀</button>`;
+}
+
+function loop(){
+ requestAnimationFrame(loop);
+ ctx.clearRect(0,0,W,H);
+
+ // Galaxy background
+ let bg=ctx.createLinearGradient(0,0,0,H);
+ bg.addColorStop(0,"#08051f");
+ bg.addColorStop(1,"#190b38");
+ ctx.fillStyle=bg;
+ ctx.fillRect(0,0,W,H);
+
+ // Moving stars
+ stars.forEach(s=>{
+  s.y+=s.v;
+  if(s.y>H){s.y=0;s.x=Math.random()*W}
+  ctx.fillStyle="#b6caff";
+  ctx.globalAlpha=Math.random()*0.5+0.5;
+  ctx.fillRect(s.x,s.y,s.s,s.s);
+ });
+ ctx.globalAlpha=1;
+
+ if(!running)return;
+
+ frame++;
+
+ // Player movement
+ let speed=6;
+ if(keys.ArrowLeft||keys.a)player.x-=speed;
+ if(keys.ArrowRight||keys.d)player.x+=speed;
+ if(keys.ArrowUp||keys.w)player.y-=speed;
+ if(keys.ArrowDown||keys.s)player.y+=speed;
+
+ player.x=Math.max(25,Math.min(W-25,player.x));
+ player.y=Math.max(50,Math.min(H-40,player.y));
+
+ // Shooting
+ if(keys[" "]||keys.shoot){
+  if(shootTimer<=0){
+   bullets.push({x:player.x,y:player.y-25});
+   shootTimer=12;
+  }
+ }
+ shootTimer--;
+
+ bullets.forEach((b,i)=>{
+  b.y-=10;
+  ctx.shadowBlur=15;
+  ctx.shadowColor="#00ffff";
+  ctx.fillStyle="#57ffff";
+  ctx.fillRect(b.x-3,b.y,6,17);
+ });
+ bullets=bullets.filter(b=>b.y>-20);
+
+ // Enemy generation
+ spawn++;
+ if(spawn>Math.max(22,65-level*5)){
+  enemies.push({
+   x:30+Math.random()*(W-60),
+   y:-30,
+   speed:2+Math.random()*2+level*.25
+  });
+  spawn=0;
+ }
+
+ // Enemies
+ enemies.forEach((e,i)=>{
+  e.y+=e.speed;
+  drawEnemy(e);
+
+  if(Math.hypot(e.x-player.x,e.y-player.y)<35){
+   enemies.splice(i,1);
+   lives--;
+   updateHUD();
+   if(lives<=0)endGame();
+  }
+ });
+
+ // Bullet collision
+ bullets.forEach((b,bi)=>{
+  enemies.forEach((e,ei)=>{
+   if(Math.hypot(b.x-e.x,b.y-e.y)<27){
+    bullets.splice(bi,1);
+    enemies.splice(ei,1);
+    score+=10;
+    level=Math.floor(score/100)+1;
+    updateHUD();
+   }
+  });
+ });
+
+ enemies=enemies.filter(e=>e.y<H+40);
+
+ // Draw player
+ spaceship(player.x,player.y);
+}
+loop();
+
+// Keyboard controls
+addEventListener("keydown",e=>{
+ keys[e.key]=true;
+ if(e.key===" ")e.preventDefault();
+});
+addEventListener("keyup",e=>keys[e.key]=false);
+
+// Mobile controls
+function hold(id,key){
+ let el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[key]=true;
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>{
+  el.addEventListener(ev,()=>keys[key]=false);
+ });
+}
+hold("left","ArrowLeft");
+hold("right","ArrowRight");
+hold("shoot","shoot");
+
+</script>
+</body>
+</html>
